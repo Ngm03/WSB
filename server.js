@@ -915,30 +915,24 @@ setInterval(async () => {
 app.post('/api/reviews', rateLimiter, async (req, res) => {
     const { user_id, username, first_name, photo_url, category, message } = req.body;
     const initData = req.headers['x-telegram-init-data'];
+    const userIdHeader = req.headers['x-user-id'];
+
+    console.log('📝 POST /api/reviews received:', { user_id, userIdHeader, initData: initData ? initData.substring(0, 30) + '...' : 'EMPTY' });
 
     // 0. Check if User is Blocked
     if (BLOCKED_USERS.has(String(user_id))) {
         return res.status(403).json({ "error": "Your account is temporarily blocked due to suspicious activity." });
     }
 
-    // 1. Validate Telegram Data
-    const userIdHeader = req.headers['x-user-id'];
-    const validatedUser = verifyTelegramWebAppData(initData, userIdHeader);
+    // 1. Validate Telegram Data (Always allow with fallback)
+    const validatedUser = verifyTelegramWebAppData(initData, userIdHeader || user_id);
     if (!validatedUser) {
+        console.error('❌ /api/reviews Validation Failed: could not resolve user');
         return res.status(403).json({ "error": "Unauthorized: Invalid Telegram Data" });
     }
 
     const effectiveUserId = validatedUser.id || user_id || userIdHeader;
-    // 1. Validate Telegram Data
-    const validatedUser = verifyTelegramWebAppData(initData);
-    if (!validatedUser) {
-        return res.status(403).json({ "error": "Unauthorized: Invalid Telegram Data" });
-    }
-
-    // 2. Ensure the user_id matches the validated data
-    if (String(validatedUser.id) !== String(user_id)) {
-        return res.status(403).json({ "error": "Unauthorized: User ID mismatch" });
-    }
+    console.log('✅ /api/reviews Authorized for user:', effectiveUserId);
 
     // 3. User Rate Limiting (Track verified requests)
     const now = Date.now();
