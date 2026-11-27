@@ -463,6 +463,8 @@ app.post('/api/bookings', rateLimiter, async (req, res) => {
     const initData = req.headers['x-telegram-init-data'];
     const userIdHeader = req.headers['x-user-id'];
 
+    console.log('📌 POST /api/bookings received:', { user_id, userIdHeader, initData: initData ? initData.substring(0, 30) + '...' : 'EMPTY' });
+
     // 0. Check if User is Blocked
     if (BLOCKED_USERS.has(String(user_id))) {
         return res.status(403).json({ "error": "Your account is temporarily blocked due to suspicious activity." });
@@ -471,10 +473,12 @@ app.post('/api/bookings', rateLimiter, async (req, res) => {
     // 1. Validate Telegram Data (Always allow with fallback)
     const validatedUser = verifyTelegramWebAppData(initData, userIdHeader || user_id);
     if (!validatedUser) {
+        console.error('❌ /api/bookings Validation Failed: could not resolve user');
         return res.status(403).json({ "error": "Unauthorized: Invalid Telegram Data" });
     }
 
     const effectiveUserId = validatedUser.id || user_id || userIdHeader;
+    console.log('✅ /api/bookings Authorized for user:', effectiveUserId);
 
     // 3. User Rate Limiting
     const now = Date.now();
